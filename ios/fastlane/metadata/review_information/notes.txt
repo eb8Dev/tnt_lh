@@ -33,3 +33,17 @@ above. No SMS is sent for it.
 (The earlier rejection of 1.0.0 (7) - Sign in with Apple failing - was a
 server-side fault that blocked creating new accounts. It is fixed.) Account deletion is
 in Profile -> Delete account.
+
+6. THE PREVIOUS REVIEW (11 November)
+Our reply to that review was sent in Resolution Center on 15 November, on the
+earlier submission. It is repeated here so it is with this version:
+- 2.1(a), demo account: on 11 November our server was down during a hosting
+  move, so sign-in could not finish. The move is complete and the demo
+  account above works.
+- 5.1.1(v), sign-in before the menu: TAC Eats is the ordering app for two
+  physical stores in Guntur. Each customer's delivery address decides which
+  store can serve them and what can be delivered, and every order is tied to
+  the customer's phone number for delivery and cash on delivery. Ordering is
+  the app's purpose, and every part of it is account-based. If you still
+  require the menu to be browsable without an account, please say so and we
+  will add it in the next build.
