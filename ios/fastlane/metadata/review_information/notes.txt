@@ -47,3 +47,13 @@ earlier submission. It is repeated here so it is with this version:
   the app's purpose, and every part of it is account-based. If you still
   require the menu to be browsable without an account, please say so and we
   will add it in the next build.
+
+7. THE REVIEW OF 13 DECEMBER (stuck at the splash screen, iPad)
+Fixed in this version. When a previously signed-in account is restored on
+launch, the app signs in with our server behind the launch screen; on a slow
+or stalled connection that step could wait indefinitely. It is now limited
+(20 seconds), the remote configuration fetch is limited to 6 seconds, and if
+starting up ever takes longer than 30 seconds the app shows "Can't reach TAC
+Eats" with a Try again button instead of the launch screen. Tested on iPad
+Air (11-inch) with a fresh install, a restored session, and an unreachable
+server.

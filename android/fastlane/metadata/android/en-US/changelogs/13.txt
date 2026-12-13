@@ -1,0 +1,1 @@
+- Opens reliably on slow or patchy connections: if the server can't be reached, the app says so and lets you try again

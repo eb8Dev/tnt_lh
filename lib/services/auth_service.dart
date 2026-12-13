@@ -6,6 +6,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:tnt_lh/core/config.dart';
 
 class AuthService {
+  /// Signing in runs behind the launch screen when a session is restored, so
+  /// it must give up rather than wait forever on a stalled connection.
+  static const _loginTimeout = Duration(seconds: 20);
+
   static const _storage = FlutterSecureStorage();
 
   static const _accessTokenKey = 'access_token';
@@ -21,11 +25,13 @@ class AuthService {
       brand: brand,
     );
     try {
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'idToken': idToken, 'mobile': ?mobile}),
-      );
+      final response = await http
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'idToken': idToken, 'mobile': ?mobile}),
+          )
+          .timeout(_loginTimeout);
 
       final data = jsonDecode(response.body);
 
@@ -58,7 +64,7 @@ class AuthService {
           'name': ?name,
           'photoURL': ?photoURL,
         }),
-      );
+      ).timeout(_loginTimeout);
 
       final data = jsonDecode(response.body);
 

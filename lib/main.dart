@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:tnt_lh/core/responsive.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -200,6 +201,13 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   bool _checkedStore = false;
   bool _splashDone = false;
 
+  /// Starting up has taken too long (no connection, or a stalled server): say
+  /// so and offer to try again, instead of leaving the launch screen up for
+  /// good. App Review once found the app "stuck at the splash screen".
+  static const _patience = Duration(seconds: 30);
+  bool _slow = false;
+  Timer? _slowTimer;
+
   @override
   void initState() {
     super.initState();
@@ -207,6 +215,26 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     Future.delayed(LaunchScreen.minimum, () {
       if (mounted) setState(() => _splashDone = true);
     });
+    _watchStart();
+  }
+
+  void _watchStart() {
+    _slowTimer?.cancel();
+    _slowTimer = Timer(_patience, () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  void _retryStart() {
+    setState(() => _slow = false);
+    _watchStart();
+    ref.invalidate(authProvider); // signs in again from the saved session
+  }
+
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _checkStorePref() async {
@@ -243,8 +271,9 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
             !authState.requiresRegistration) ||
         !_checkedStore ||
         !_splashDone) {
-      return const LaunchScreen();
+      return _slow ? _SlowStart(onRetry: _retryStart) : const LaunchScreen();
     }
+    _slowTimer?.cancel();
 
     if (authState.isAuthenticated) {
       return const StoreHomeScreen();
@@ -328,3 +357,60 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 }
 
+
+/// Shown when starting up takes longer than it should: almost always no
+/// connection, or a server that is not answering.
+class _SlowStart extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _SlowStart({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F2419),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      "Can't reach TAC Eats",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Check your internet connection, then try again.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFC9D6C4), fontSize: 15),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: onRetry,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0F2419),
+                        minimumSize: const Size(200, 48),
+                      ),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

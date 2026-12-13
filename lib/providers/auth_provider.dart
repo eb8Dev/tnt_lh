@@ -77,7 +77,10 @@ class AuthNotifier extends Notifier<AuthState> {
         error: null,
       );
       try {
-        final idToken = await firebaseUser.getIdToken();
+        // Bounded: a restored session runs this behind the launch screen.
+        final idToken = await firebaseUser.getIdToken().timeout(
+          const Duration(seconds: 20),
+        );
         if (idToken == null) throw "Failed to get ID token";
 
         // Google and Apple both exchange through the same endpoint: the
@@ -136,7 +139,9 @@ class AuthNotifier extends Notifier<AuthState> {
         }
       } catch (e) {
         debugPrint("Auth: Error during auth flow: $e");
-        final errorStr = e.toString();
+        final errorStr = e is TimeoutException
+            ? "Couldn't reach TAC Eats. Check your internet connection and try again."
+            : e.toString();
         final isRegistrationRequired =
             errorStr.contains('404') ||
             errorStr.contains('not found') ||

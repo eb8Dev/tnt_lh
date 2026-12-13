@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 
@@ -52,7 +53,7 @@ class AppConfig {
       // Settings for fetch timeout and minimum fetch interval
       await remoteConfig.setConfigSettings(
         RemoteConfigSettings(
-          fetchTimeout: const Duration(minutes: 1),
+          fetchTimeout: const Duration(seconds: 10),
           minimumFetchInterval: kDebugMode
               ? const Duration(minutes: 1)
               : const Duration(minutes: 1),
@@ -62,8 +63,17 @@ class AppConfig {
       // Default values
       await remoteConfig.setDefaults({"base_url": _baseUrl});
 
-      // Fetch and activate
-      await remoteConfig.fetchAndActivate();
+      // Fetch and activate, but never hold the app back for it: this runs
+      // before the first frame, behind the launch screen. On a slow network
+      // (App Review found the app "stuck at the splash screen") the last saved
+      // value, or the default above, is used and the fetch lands next launch.
+      try {
+        await remoteConfig.fetchAndActivate().timeout(
+          const Duration(seconds: 6),
+        );
+      } on TimeoutException {
+        debugPrint('Remote Config: fetch slow, using saved values');
+      }
 
       String remoteBaseUrl = remoteConfig.getString("base_url");
       if (remoteBaseUrl.isNotEmpty) {
