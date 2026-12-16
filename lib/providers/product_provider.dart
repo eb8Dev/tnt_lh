@@ -192,3 +192,13 @@ final storeMenuProvider =
       }
       return byCategory;
     });
+
+/// Resolve a detail page or open options sheet against the latest menu.
+Product? currentMenuProduct(WidgetRef ref, Product initial) {
+  final menu = ref.watch(storeMenuProvider(initial.brand)).value;
+  if (menu == null) return initial;
+  return menu.values
+      .expand((items) => items)
+      .where((p) => p.id == initial.id)
+      .firstOrNull;
+}

@@ -90,6 +90,8 @@ class Product {
   bool get canBeEggless =>
       foodType == 'egg' && (cakePricing?.egglessAvailable ?? false);
 
+  bool get canOrder => isAvailable && inStock;
+
   double get displayPrice {
     if (cakePricing != null && cakePricing!.basePricePerKg > 0) {
       return cakePricing!.basePricePerKg;

@@ -68,6 +68,8 @@ class CartItem {
         '_id': rawProduct is String ? rawProduct : '',
         'name': itemName ?? 'Unknown Product',
         'price': (json['price'] ?? 0).toDouble(),
+        'inStock': json['inStock'] ?? (rawProduct != null),
+        'isAvailable': json['isAvailable'] ?? (rawProduct != null),
         'brand': json['brand'] ?? 'teasntrees',
       };
     }

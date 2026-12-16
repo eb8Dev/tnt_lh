@@ -59,6 +59,11 @@ class CartNotifier extends AsyncNotifier<Cart> {
     // switching store needs no refetch.
     final signedIn = ref.watch(authProvider.select((s) => s.isAuthenticated));
 
+    ref.listen<SocketEvent?>(socketEventsProvider, (_, event) {
+      if (signedIn && event?.name == 'catalog:updated') {
+        fetchCart(background: true);
+      }
+    });
     ref.listen<int>(liveRefreshProvider, (_, _) {
       if (signedIn && _writeTimers.isEmpty) fetchCart(background: true);
     });
@@ -243,6 +248,11 @@ class CartNotifier extends AsyncNotifier<Cart> {
   }) async {
     final previous = state.value;
 
+    if (!product.canOrder) {
+      final message = '${product.name} is not available right now.';
+      _reportError(message);
+      throw Exception(message);
+    }
     // Put the item on screen now. The badge, the stepper and the subtotal all
     // read `items`, so bumping only `itemCount` left the card looking dead
     // until the refetch returned.
@@ -289,6 +299,7 @@ class CartNotifier extends AsyncNotifier<Cart> {
     try {
       await request;
     } catch (e) {
+      _reportError(e);
       // Re-read the bag rather than restore a snapshot from before this tap,
       // which would also undo any taps made since on other items.
       _inFlightAdds.remove(key);
@@ -308,7 +319,9 @@ class CartNotifier extends AsyncNotifier<Cart> {
     if (previous == null) return;
     // A tap on a line that has since been removed: nothing to change.
     final line = _lineOf(itemId);
-    if (line == null) return;
+    if (line == null || (!line.product.canOrder && quantity > line.quantity)) {
+      return;
+    }
 
     final items = previous.items
         .map((i) => i.id == line.id ? i.copyWith(quantity: quantity) : i)

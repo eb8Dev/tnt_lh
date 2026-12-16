@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tnt_lh/models/product_model.dart';
 import 'package:tnt_lh/providers/cart_provider.dart';
+import 'package:tnt_lh/providers/product_provider.dart';
 import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
@@ -447,6 +448,10 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
       ),
       child: Consumer(
         builder: (context, ref, _) {
+          final product = currentMenuProduct(ref, widget.product);
+          if (product == null || !product.canOrder) {
+            return const Center(child: Text('Not available right now'));
+          }
           // What's already in the bag, so "- 1 +" reads as "how many more"
           // and not as the bag's quantity.
           final inBag = ref.watch(
@@ -533,7 +538,7 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
                         ref
                             .read(cartProvider.notifier)
                             .addToCart(
-                              product: widget.product,
+                              product: product,
                               quantity: _quantity,
                               customization: customizations.isNotEmpty
                                   ? customizations.join(", ")

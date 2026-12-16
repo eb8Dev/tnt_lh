@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tnt_lh/models/product_model.dart';
+import 'package:tnt_lh/providers/product_provider.dart';
 import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/screens/cafe/cafe_item_details_screen.dart';
 import 'package:tnt_lh/utils/loading_indicator.dart';
@@ -130,6 +131,7 @@ class WishlistScreen extends ConsumerWidget {
     WidgetRef ref,
     Product product,
   ) {
+    final available = currentMenuProduct(ref, product)?.canOrder ?? false;
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -177,6 +179,18 @@ class WishlistScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (!available)
+                    const Positioned.fill(
+                      child: ColoredBox(
+                        color: Color(0xCCEEEEEE),
+                        child: Center(
+                          child: Text(
+                            'Not available right now',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 10,
                     right: 10,
