@@ -318,7 +318,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     borderRadius: BorderRadius.circular(8.r),
                   ),
                   child: Text(
-                    AppFormatters.statusLabel(order.displayStatus),
+                    order.statusText,
                     style: GoogleFonts.poppins(
                       fontSize: 11.sp,
                       fontWeight: FontWeight.w700,

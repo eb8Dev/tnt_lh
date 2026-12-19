@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:tnt_lh/core/config.dart';
+import 'package:tnt_lh/models/pickup_point.dart';
 import 'package:tnt_lh/services/api_client.dart';
 
 /// The server side of online payment (backend: services/paymentService.js).
@@ -8,17 +9,25 @@ import 'package:tnt_lh/services/api_client.dart';
 class PaymentService {
   PaymentService._();
 
-  /// Whether this customer can pay this store online right now. Any failure
-  /// means "no": checkout then simply offers cash.
-  static Future<bool> onlineAvailable(String brand) async {
+  /// What this customer can choose at this store right now: online payment,
+  /// and pickup (where from; always paid online). Any failure means neither:
+  /// checkout then simply offers delivery and cash.
+  static Future<({bool online, PickupPoint? pickup})> options(
+    String brand,
+  ) async {
     try {
       final res = await ApiClient.get(
         AppConfig.buildUrl('/customer/payments/options', brand: brand),
       );
-      if (res.statusCode != 200) return false;
-      return jsonDecode(res.body)['data']?['online'] == true;
+      if (res.statusCode != 200) return (online: false, pickup: null);
+      final data = jsonDecode(res.body)['data'];
+      final online = data?['online'] == true;
+      return (
+        online: online,
+        pickup: online ? PickupPoint.from(data?['pickup']) : null,
+      );
     } catch (_) {
-      return false;
+      return (online: false, pickup: null);
     }
   }
 

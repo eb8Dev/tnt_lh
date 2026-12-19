@@ -75,7 +75,11 @@ Future<_Outcome> _openRazorpay(Map<String, dynamic> checkout, Color color) {
 }
 
 /// What to do after a payment didn't go through: try again, cash, or later.
-Future<String?> _unpaidSheet(BuildContext context, String? reason) {
+Future<String?> _unpaidSheet(
+  BuildContext context,
+  String? reason, {
+  required bool cash,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     useRootNavigator: true,
@@ -105,13 +109,13 @@ Future<String?> _unpaidSheet(BuildContext context, String? reason) {
             ),
             SizedBox(height: 6.h),
             Text(
-              '${reason == null ? '' : '$reason '}Your order is saved. Pay now, or switch to cash on delivery.',
+              '${reason == null ? '' : '$reason '}Your order is saved. ${cash ? 'Pay now, or switch to cash on delivery.' : 'It goes to the store once it is paid.'}',
               style: GoogleFonts.poppins(fontSize: 13.5.sp, color: Colors.black54, height: 1.45),
             ),
             SizedBox(height: 20.h),
             SheetButton(label: 'Try paying again', onPressed: () => Navigator.pop(ctx, 'retry')),
             SizedBox(height: 8.h),
-            SheetButton(label: 'Pay cash on delivery instead', primary: false, onPressed: () => Navigator.pop(ctx, 'cash')),
+            if (cash) SheetButton(label: 'Pay cash on delivery instead', primary: false, onPressed: () => Navigator.pop(ctx, 'cash')),
             SheetButton(label: 'Decide later', primary: false, onPressed: () => Navigator.pop(ctx, 'later')),
           ],
         ),
@@ -127,6 +131,7 @@ Future<PaymentResult> completePayment(
   BuildContext context, {
   required List<String> orderIds,
   required String brand,
+  bool canPayCash = true, // a pickup order is always paid online
 }) async {
   final color = Theme.of(context).colorScheme.primary;
   while (true) {
@@ -151,7 +156,7 @@ Future<PaymentResult> completePayment(
     }
 
     if (!context.mounted) return PaymentResult.unpaid;
-    final choice = await _unpaidSheet(context, reason);
+    final choice = await _unpaidSheet(context, reason, cash: canPayCash);
     if (choice == 'retry') continue;
     if (choice == 'cash') {
       try {
