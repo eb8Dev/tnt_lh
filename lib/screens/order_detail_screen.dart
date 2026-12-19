@@ -32,6 +32,7 @@ import 'package:tnt_lh/screens/rider_badge_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/busy.dart';
+import 'package:tnt_lh/widgets/pickup_card.dart';
 
 class OrderDetailScreen extends ConsumerStatefulWidget {
   final String orderId;
@@ -211,11 +212,11 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       'in_transit',
       'arrived',
     };
-    final canEditAddress = !addressLocked.contains(status);
+    final canEditAddress = !order.isPickup && !addressLocked.contains(status);
     final canReport = dispatched.contains(status);
     final isDelivered = status == 'delivered' || status == 'completed';
     final isCancelled = status == 'cancelled';
-    final canReorder = isDelivered || isCancelled;
+    final canReorder = !order.isPickup && (isDelivered || isCancelled);
     // The server allows it only until the store accepts the order.
     final canCancel = status == 'pending' || status == 'awaiting_payment';
     final awaitingPayment = status == 'awaiting_payment';
@@ -300,7 +301,12 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   /// Pay an order that's waiting for its online payment.
   Future<void> _payNow(Order order) async {
     final brand = widget.brand ?? order.brand;
-    await completePayment(context, orderIds: [order.id], brand: brand);
+    await completePayment(
+      context,
+      orderIds: [order.id],
+      brand: brand,
+      canPayCash: !order.isPickup,
+    );
     if (mounted) _reload();
   }
 
@@ -799,9 +805,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               'delivered',
               'cancelled',
             };
-            final isTrackable = !nonTrackable.contains(
-              order.status.toLowerCase(),
-            );
+            final isTrackable =
+                !order.isPickup &&
+                !nonTrackable.contains(order.status.toLowerCase());
             final status = order.status.toLowerCase();
             final finished = {
               'delivered',
@@ -818,6 +824,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
               _OrderHeader(order: order, color: primary),
               Gap(Space.sm),
               if (isTrackable) ...[LiveTrackingPanel(order: order)],
+              if (!finished)
+                if (order.pickup case final point?) ...[
+                  if (point.code case final code?) ...[
+                    PickupCodeCard(code: code),
+                    Gap(Space.sm),
+                  ],
+                  _buildSection(child: PickupDetails(point: point)),
+                  Gap(Space.sm),
+                ],
               if (order.timeline.isNotEmpty) ...[
                 _buildSection(
                   child: _Timeline(
@@ -902,7 +917,8 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                       ),
                     Divider(height: Space.lg.h, color: Colors.black12),
                     _billRow('Item total', order.subtotal),
-                    _billRow('Delivery fee', order.deliveryCharge),
+                    if (!order.isPickup)
+                      _billRow('Delivery fee', order.deliveryCharge),
                     _billRow('GST', order.tax),
                     if (order.discount > 0)
                       _billRow(
@@ -964,7 +980,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                 ),
               ),
               Gap(Space.sm),
-              if (order.deliveryAddress != null) ...[
+              if (!order.isPickup && order.deliveryAddress != null) ...[
                 _buildSection(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1479,7 +1495,9 @@ class _OrderHeader extends StatelessWidget {
     if ((status == 'delivered' || status == 'completed') &&
         placed != null &&
         done != null) {
-      summary = 'Delivered in ${done.difference(placed).inMinutes} min';
+      summary = order.isPickup
+          ? 'Collected'
+          : 'Delivered in ${done.difference(placed).inMinutes} min';
     } else if (status == 'cancelled') {
       summary = AppFormatters.customerNote(order.cancelReason) ?? 'Cancelled';
     }
@@ -1543,7 +1561,7 @@ class _OrderHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(8.r),
             ),
             child: Text(
-              AppFormatters.statusLabel(order.displayStatus),
+              order.statusText,
               style: GoogleFonts.poppins(
                 color: statusColor,
                 fontWeight: FontWeight.w700,
@@ -1625,7 +1643,10 @@ class _TimelineState extends State<_Timeline> {
   }
 
   Widget _step(OrderTimeline t, {required bool latest, required bool last}) {
-    final label = AppFormatters.statusLabel(t.status);
+    final label = AppFormatters.statusLabel(
+      t.status,
+      pickup: widget.order.isPickup,
+    );
     final note = AppFormatters.customerNote(t.description);
     final showNote =
         note != null && note.trim().toLowerCase() != label.toLowerCase();

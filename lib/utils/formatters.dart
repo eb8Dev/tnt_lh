@@ -21,7 +21,15 @@ class AppFormatters {
     return whole ? '₹${amount.round()}' : '₹${amount.toStringAsFixed(2)}';
   }
 
-  static String statusLabel(String status) {
+  static String statusLabel(String status, {bool pickup = false}) {
+    if (pickup) {
+      final own = switch (status.toLowerCase()) {
+        'ready' => 'Ready to collect',
+        'delivered' => 'Collected',
+        _ => null,
+      };
+      if (own != null) return own;
+    }
     switch (status.toLowerCase()) {
       case 'awaiting_payment':
         return 'Waiting for payment';

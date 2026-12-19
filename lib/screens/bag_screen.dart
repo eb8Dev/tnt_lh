@@ -15,6 +15,7 @@ import 'package:tnt_lh/core/spacing.dart';
 import 'package:tnt_lh/core/theme.dart';
 import 'package:tnt_lh/models/address_model.dart';
 import 'package:tnt_lh/models/cart_model.dart';
+import 'package:tnt_lh/models/pickup_point.dart';
 import 'package:tnt_lh/providers/brand_provider.dart';
 import 'package:tnt_lh/providers/cart_provider.dart';
 import 'package:tnt_lh/providers/status_provider.dart';
@@ -30,6 +31,7 @@ import 'package:tnt_lh/screens/order_detail_screen.dart';
 import 'package:tnt_lh/utils/formatters.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import '../widgets/busy.dart';
+import '../widgets/pickup_card.dart';
 
 /// The bag and checkout, on one page.
 ///
@@ -57,6 +59,9 @@ class _StorePricing {
   final double deliveryCharge;
   final double gstRate;
   const _StorePricing(this.deliveryCharge, this.gstRate);
+
+  /// Collected from the store: no delivery fee.
+  _StorePricing get forPickup => _StorePricing(0, gstRate);
 }
 
 const _instructionChips = [
@@ -96,7 +101,19 @@ class _BagScreenState extends ConsumerState<BagScreen> {
 
   /// The customer's choice; only honoured where online payment is offered.
   bool _payOnline = true;
-  bool get _paysOnline => _payOnline && (_online[_store] ?? false);
+  bool get _paysOnline =>
+      _isPickup || (_payOnline && (_online[_store] ?? false));
+
+  /// Where each store's orders can be collected, if this customer can choose
+  /// pickup there; and whether they did.
+  final Map<String, PickupPoint?> _pickupAt = {};
+  bool _wantsPickup = false;
+  bool get _isPickup => _wantsPickup && _pickupAt[_store] != null;
+
+  _StorePricing? get _price {
+    final p = _pricing[_store];
+    return _isPickup ? p?.forPickup : p;
+  }
 
   /// Survives retries of one checkout; see OrderService.createOrder. A timeout
   /// after the server already took the order must not let "Place order" create
@@ -115,8 +132,12 @@ class _BagScreenState extends ConsumerState<BagScreen> {
 
   Future<void> _loadPricing(String store) async {
     if (!_online.containsKey(store)) {
-      PaymentService.onlineAvailable(store).then((ok) {
-        if (mounted) setState(() => _online[store] = ok);
+      PaymentService.options(store).then((can) {
+        if (!mounted) return;
+        setState(() {
+          _online[store] = can.online;
+          _pickupAt[store] = can.pickup;
+        });
       });
     }
     if (_pricing.containsKey(store)) return;
@@ -251,7 +272,8 @@ class _BagScreenState extends ConsumerState<BagScreen> {
   }
 
   String get _instructions {
-    final parts = [..._chips];
+    // The chips are for a rider at the door.
+    final parts = [if (!_isPickup) ..._chips];
     final note = _noteController.text.trim();
     if (note.isNotEmpty) parts.add(note);
     return parts.join('. ');
@@ -259,8 +281,9 @@ class _BagScreenState extends ConsumerState<BagScreen> {
 
   Future<void> _placeOrder(List<CartItem> items) async {
     if (items.any((item) => !item.product.canOrder)) return;
-    final address = _address;
-    if (address == null) {
+    final pickup = _isPickup;
+    final address = pickup ? null : _address;
+    if (!pickup && address == null) {
       _chooseAddress();
       return;
     }
@@ -277,8 +300,8 @@ class _BagScreenState extends ConsumerState<BagScreen> {
 
     // Ordering for someone else: the rider asks for them and calls them.
     final receiver = [
-      address.receiverName,
-      address.receiverPhone,
+      address?.receiverName ?? '',
+      address?.receiverPhone ?? '',
     ].where((x) => x.isNotEmpty).join(', ');
     final instructions = [
       if (receiver.isNotEmpty) 'Deliver to $receiver',
@@ -287,14 +310,16 @@ class _BagScreenState extends ConsumerState<BagScreen> {
 
     try {
       final result = await OrderService.createOrder(
-        deliveryAddress: address.fullText,
+        deliveryAddress: address?.fullText,
         deliveryInstructions: instructions,
         alternatePhone: alt.isNotEmpty
             ? alt
-            : (address.receiverPhone.isNotEmpty ? address.receiverPhone : null),
+            : ((address?.receiverPhone ?? '').isNotEmpty
+                  ? address!.receiverPhone
+                  : null),
         paymentMethod: _paysOnline ? 'Online' : 'COD',
-        latitude: address.latitude,
-        longitude: address.longitude,
+        latitude: address?.latitude,
+        longitude: address?.longitude,
         brand: store,
         items: [
           for (final i in items)
@@ -331,6 +356,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
           context,
           orderIds: ids,
           brand: store,
+          canPayCash: !pickup,
         );
         cart.fetchCart(background: true);
         if (!mounted) return;
@@ -494,7 +520,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     List<String> stores,
     List<CartItem> all,
   ) {
-    final pricing = _pricing[_store];
+    final pricing = _price;
     final itemTotal = items.fold<double>(0, (s, i) => s + i.price * i.quantity);
 
     // Tapping anywhere outside a field, or scrolling, puts the keyboard away.
@@ -522,6 +548,14 @@ class _BagScreenState extends ConsumerState<BagScreen> {
               },
               onSelect: _switchStore,
             ),
+            Gap(Space.sm),
+          ],
+          if (_pickupAt[_store] case final point?) ...[
+            _DeliveryOrPickup(pickup: _isPickup, onChange: _choosePickup),
+            if (_isPickup) ...[
+              Gap(Space.sm),
+              _Card(child: PickupDetails(point: point)),
+            ],
             Gap(Space.sm),
           ],
           _Card(
@@ -582,6 +616,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
             child: _Bill(
               itemTotal: itemTotal,
               pricing: pricing,
+              pickup: _isPickup,
               failed: _pricingFailed,
               discount: _discount,
               coupon: _coupon,
@@ -609,54 +644,59 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionLabel('Delivery instructions'),
-        Gap(Space.xs),
-        Wrap(
-          spacing: Space.xs.w,
-          runSpacing: Space.xs.h,
-          children: [
-            for (final c in _instructionChips)
-              FilterChip(
-                label: Text(c),
-                labelStyle: GoogleFonts.poppins(
-                  fontSize: 12.sp,
-                  color: _chips.contains(c) ? primary : Colors.black87,
-                  fontWeight: _chips.contains(c)
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                ),
-                selected: _chips.contains(c),
-                showCheckmark: false,
-                selectedColor: primary.withValues(alpha: 0.10),
-                backgroundColor: Colors.white,
-                side: BorderSide(
-                  color: _chips.contains(c)
-                      ? primary
-                      : Colors.black.withValues(alpha: 0.12),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                visualDensity: VisualDensity.compact,
-                onSelected: (on) {
-                  HapticFeedback.selectionClick();
-                  setState(() {
-                    // Ringing and not ringing can't both apply. (This
-                    // compared 'ring' against "Ring the bell", missed the
-                    // capital R, and let both be picked.)
-                    bool aboutBell(String x) =>
-                        x.toLowerCase().contains('ring');
-                    if (on && aboutBell(c)) _chips.removeWhere(aboutBell);
-                    on ? _chips.add(c) : _chips.remove(c);
-                  });
-                },
-              ),
-          ],
+        _SectionLabel(
+          _isPickup ? 'Note for the store' : 'Delivery instructions',
         ),
-        Gap(Space.sm),
+        Gap(Space.xs),
+        if (!_isPickup)
+          Wrap(
+            spacing: Space.xs.w,
+            runSpacing: Space.xs.h,
+            children: [
+              for (final c in _instructionChips)
+                FilterChip(
+                  label: Text(c),
+                  labelStyle: GoogleFonts.poppins(
+                    fontSize: 12.sp,
+                    color: _chips.contains(c) ? primary : Colors.black87,
+                    fontWeight: _chips.contains(c)
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
+                  selected: _chips.contains(c),
+                  showCheckmark: false,
+                  selectedColor: primary.withValues(alpha: 0.10),
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: _chips.contains(c)
+                        ? primary
+                        : Colors.black.withValues(alpha: 0.12),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (on) {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      // Ringing and not ringing can't both apply. (This
+                      // compared 'ring' against "Ring the bell", missed the
+                      // capital R, and let both be picked.)
+                      bool aboutBell(String x) =>
+                          x.toLowerCase().contains('ring');
+                      if (on && aboutBell(c)) _chips.removeWhere(aboutBell);
+                      on ? _chips.add(c) : _chips.remove(c);
+                    });
+                  },
+                ),
+            ],
+          ),
+        if (!_isPickup) Gap(Space.sm),
         _CompactField(
           controller: _noteController,
-          hint: 'Anything else for the rider? (optional)',
+          hint: _isPickup
+              ? 'Anything they should know? (optional)'
+              : 'Anything else for the rider? (optional)',
           maxLines: 2,
         ),
         AnimatedSize(
@@ -667,7 +707,9 @@ class _BagScreenState extends ConsumerState<BagScreen> {
                   padding: EdgeInsets.only(top: Space.xs.h),
                   child: _CompactField(
                     controller: _altPhoneController,
-                    hint: 'Another number the rider can call',
+                    hint: _isPickup
+                        ? 'Another number the store can call'
+                        : 'Another number the rider can call',
                     keyboardType: TextInputType.phone,
                     maxLength: 10,
                     autofocus: true,
@@ -700,7 +742,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
   }
 
   Widget _buildFooter(List<CartItem> items) {
-    final pricing = _pricing[_store];
+    final pricing = _price;
     final itemTotal = items.fold<double>(0, (s, i) => s + i.price * i.quantity);
     final toPay = pricing == null
         ? null
@@ -709,7 +751,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     final primary = theme.colorScheme.primary;
     final addresses = ref.watch(addressBookProvider);
     final blocked = items.any((item) => !item.product.canOrder);
-    final hasAddress = addresses.value?.selected != null;
+    final hasAddress = _isPickup || addresses.value?.selected != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -747,17 +789,19 @@ class _BagScreenState extends ConsumerState<BagScreen> {
                     ),
                   ),
                 ),
-              _AddressStrip(
-                loading: addresses.isLoading && !addresses.hasValue,
-                address: addresses.value?.selected,
-                onTap: _chooseAddress,
-              ),
-              Gap(Space.sm),
+              if (!_isPickup) ...[
+                _AddressStrip(
+                  loading: addresses.isLoading && !addresses.hasValue,
+                  address: addresses.value?.selected,
+                  onTap: _chooseAddress,
+                ),
+                Gap(Space.sm),
+              ],
               Row(
                 children: [
                   _PayMethod(
                     online: _paysOnline,
-                    canChoose: _online[_store] ?? false,
+                    canChoose: !_isPickup && (_online[_store] ?? false),
                     onTap: _choosePayMethod,
                   ),
                   GapW(Space.md),
@@ -823,6 +867,15 @@ class _BagScreenState extends ConsumerState<BagScreen> {
         ),
       ),
     );
+  }
+
+  void _choosePickup(bool pickup) {
+    if (pickup == _isPickup) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _wantsPickup = pickup;
+      _idempotencyKey = null; // a different checkout now
+    });
   }
 
   Future<void> _choosePayMethod() async {
@@ -1384,6 +1437,7 @@ class _AppliedCoupon extends StatelessWidget {
 class _Bill extends StatelessWidget {
   final double itemTotal;
   final _StorePricing? pricing;
+  final bool pickup;
   final bool failed;
   final double discount;
   final String? coupon;
@@ -1392,6 +1446,7 @@ class _Bill extends StatelessWidget {
   const _Bill({
     required this.itemTotal,
     required this.pricing,
+    required this.pickup,
     required this.failed,
     required this.discount,
     required this.coupon,
@@ -1461,7 +1516,8 @@ class _Bill extends StatelessWidget {
                   child: const LinearProgressIndicator(minHeight: 2),
                 )
         else ...[
-          row('Delivery fee', AppFormatters.rupees(p.deliveryCharge)),
+          if (!pickup)
+            row('Delivery fee', AppFormatters.rupees(p.deliveryCharge)),
           row(
             'GST (${p.gstRate % 1 == 0 ? p.gstRate.toInt() : p.gstRate}%)',
             AppFormatters.rupees(gst(itemTotal, p)),
@@ -1479,6 +1535,78 @@ class _Bill extends StatelessWidget {
             bold: true,
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Have it delivered, or come for it. Shown only where the store offers pickup.
+class _DeliveryOrPickup extends StatelessWidget {
+  final bool pickup;
+  final ValueChanged<bool> onChange;
+  const _DeliveryOrPickup({required this.pickup, required this.onChange});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    Widget option(bool value, IconData icon, String title, String line) {
+      final on = value == pickup;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: InkWell(
+            onTap: () => onChange(value),
+            borderRadius: BorderRadius.circular(14.r),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: EdgeInsets.all(12.r),
+              decoration: BoxDecoration(
+                color: on ? primary.withValues(alpha: 0.06) : Colors.white,
+                borderRadius: BorderRadius.circular(14.r),
+                border: Border.all(
+                  color: on ? primary : Colors.black12,
+                  width: on ? 1.6 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20.sp, color: on ? primary : Colors.black54),
+                  GapW(Space.xs),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13.5.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          line,
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.sp,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        option(false, PhosphorIcons.moped(), 'Delivery', 'To your door'),
+        GapW(Space.xs),
+        option(true, PhosphorIcons.storefront(), 'Pickup', 'No delivery fee'),
       ],
     );
   }

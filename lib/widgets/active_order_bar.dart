@@ -17,8 +17,15 @@ class ActiveOrderBar extends ConsumerWidget {
   /// A short, human status line. Backend statuses are terse and inconsistent
   /// ('out-for-delivery', 'in_transit'); collapse them to something a customer
   /// reads at a glance.
-  ({String text, IconData icon}) _statusLabel(String status) {
-    switch (status.toLowerCase()) {
+  ({String text, IconData icon}) _statusLabel(Order order) {
+    final status = order.displayStatus.toLowerCase();
+    if (order.isPickup && status == 'ready') {
+      return (
+        text: 'Ready to collect. Tap for your code',
+        icon: PhosphorIcons.storefront(),
+      );
+    }
+    switch (status) {
       case 'pending':
       case 'placed':
         return (
@@ -32,10 +39,7 @@ class ActiveOrderBar extends ConsumerWidget {
           icon: PhosphorIcons.cookingPot(),
         );
       case 'ready':
-        return (
-          text: 'Ready — waiting for a rider',
-          icon: PhosphorIcons.package(),
-        );
+        return (text: 'Ready, finding a rider', icon: PhosphorIcons.package());
       case 'assigned':
       case 'rider_assigned':
       case 'accepted':
@@ -89,7 +93,7 @@ class ActiveOrderBar extends ConsumerWidget {
             text: 'This order is taking longer than usual',
             icon: PhosphorIcons.warningCircle(),
           )
-        : _statusLabel(order.displayStatus);
+        : _statusLabel(order);
 
     return Container(
       margin: EdgeInsets.fromLTRB(12.w, 0, 12.w, 8.h),

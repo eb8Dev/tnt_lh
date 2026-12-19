@@ -107,7 +107,8 @@ class OrderService {
 
   /// Create Order (Checkout)
   static Future<Map<String, dynamic>> createOrder({
-    required String deliveryAddress,
+    /// Null for a pickup order: the customer collects it, paid online.
+    required String? deliveryAddress,
     String? deliveryInstructions,
     String paymentMethod = "COD",
     double? latitude,
@@ -142,9 +143,12 @@ class OrderService {
           : null;
 
       final body = {
-        "deliveryAddress": hasCoords
-            ? {"address": deliveryAddress, "location": point}
-            : deliveryAddress,
+        if (deliveryAddress == null)
+          "orderType": "pickup"
+        else
+          "deliveryAddress": hasCoords
+              ? {"address": deliveryAddress, "location": point}
+              : deliveryAddress,
         "paymentMethod": paymentMethod,
         "deliveryInstructions": ?deliveryInstructions,
         "location": ?point,

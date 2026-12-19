@@ -1,3 +1,4 @@
+import 'package:tnt_lh/models/pickup_point.dart';
 import 'package:tnt_lh/utils/formatters.dart';
 
 Map? _rider(Map json) {
@@ -54,6 +55,14 @@ class Order {
   /// The rider's ID badge: their rider ID, vehicle, rating and delivery count.
   final RiderBadge? riderBadge;
   final String? deliveryOtp;
+
+  /// The customer collects this order from the store: no rider, no address.
+  final bool isPickup;
+  final PickupPoint? pickup;
+
+  /// [displayStatus] in words, for this kind of order.
+  String get statusText =>
+      AppFormatters.statusLabel(displayStatus, pickup: isPickup);
 
   /// A rider has the order and it isn't finished: the live, map-first view.
   bool get isRiderPhase {
@@ -138,6 +147,8 @@ class Order {
     this.riderPhone,
     this.riderBadge,
     this.deliveryOtp,
+    this.isPickup = false,
+    this.pickup,
   });
 
   /// When this order last moved (its last status change), falling back to when
@@ -199,6 +210,10 @@ class Order {
           (json['delivery'] is Map
               ? (json['delivery'] as Map)['deliveryOtp']?.toString()
               : null),
+      isPickup: json['orderType'] == 'pickup',
+      pickup: json['journey'] is Map
+          ? PickupPoint.from((json['journey'] as Map)['pickup'])
+          : null,
       timeline:
           (json['timeline'] as List?)
               ?.map((t) => OrderTimeline.fromJson(t))
