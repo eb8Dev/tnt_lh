@@ -2,12 +2,14 @@ import 'package:tnt_lh/core/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:tnt_lh/utils/formatters.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/error_retry_view.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:tnt_lh/models/product_model.dart';
+import 'package:tnt_lh/providers/product_provider.dart';
 import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/screens/cafe/cafe_item_details_screen.dart';
 import 'package:tnt_lh/utils/loading_indicator.dart';
@@ -130,6 +132,7 @@ class WishlistScreen extends ConsumerWidget {
     WidgetRef ref,
     Product product,
   ) {
+    final available = currentMenuProduct(ref, product)?.canOrder ?? false;
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -177,6 +180,12 @@ class WishlistScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (!available)
+                    NotAvailableOverlay(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24.r),
+                      ),
+                    ),
                   Positioned(
                     top: 10,
                     right: 10,

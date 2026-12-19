@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/app_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,6 +168,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     }
     _couponNeedsRecheck();
     if (!mounted) return;
+    if (!item.product.canOrder) return;
     // An undo strip takes the line's place for a few seconds.
     _undoTimer?.cancel();
     setState(() => _removed = item);
@@ -256,6 +258,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
   }
 
   Future<void> _placeOrder(List<CartItem> items) async {
+    if (items.any((item) => !item.product.canOrder)) return;
     final address = _address;
     if (address == null) {
       _chooseAddress();
@@ -372,6 +375,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _placing = false);
+      ref.read(cartProvider.notifier).fetchCart(background: true);
       noticeSheet(
         context,
         title: "Couldn't place your order",
@@ -704,6 +708,7 @@ class _BagScreenState extends ConsumerState<BagScreen> {
     final theme = themeFor(_store);
     final primary = theme.colorScheme.primary;
     final addresses = ref.watch(addressBookProvider);
+    final blocked = items.any((item) => !item.product.canOrder);
     final hasAddress = addresses.value?.selected != null;
 
     return Container(
@@ -729,6 +734,19 @@ class _BagScreenState extends ConsumerState<BagScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (blocked)
+                Padding(
+                  padding: EdgeInsets.only(bottom: Space.xs.h),
+                  child: Text(
+                    'Remove unavailable items to check out.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.red.shade700,
+                    ),
+                  ),
+                ),
               _AddressStrip(
                 loading: addresses.isLoading && !addresses.hasValue,
                 address: addresses.value?.selected,
@@ -745,7 +763,8 @@ class _BagScreenState extends ConsumerState<BagScreen> {
                   GapW(Space.md),
                   Expanded(
                     child: TactileButton(
-                      onTap: _placing || (toPay == null && hasAddress)
+                      onTap:
+                          blocked || _placing || (toPay == null && hasAddress)
                           ? null
                           : () => _placeOrder(items),
                       child: AnimatedContainer(
@@ -753,7 +772,9 @@ class _BagScreenState extends ConsumerState<BagScreen> {
                         height: Sizes.buttonPrimary.h,
                         padding: EdgeInsets.symmetric(horizontal: Space.md.w),
                         decoration: BoxDecoration(
-                          color: _placing
+                          color: blocked
+                              ? Colors.grey
+                              : _placing
                               ? primary.withValues(alpha: 0.7)
                               : primary,
                           borderRadius: BorderRadius.circular(14.r),
@@ -1077,6 +1098,15 @@ class _ItemRow extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (!item.product.canOrder)
+                Text(
+                  notAvailableText,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.red.shade700,
+                  ),
+                ),
               if (item.customization != null &&
                   item.customization!.isNotEmpty) ...[
                 Gap(2),
@@ -1103,7 +1133,13 @@ class _ItemRow extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _Stepper(quantity: item.quantity, onChange: onChange),
+            if (!item.product.canOrder)
+              TextButton(
+                onPressed: () => onChange(0),
+                child: const Text('Remove'),
+              )
+            else
+              _Stepper(quantity: item.quantity, onChange: onChange),
             Gap(Space.xxs),
             _AnimatedAmount(
               amount: item.price * item.quantity,

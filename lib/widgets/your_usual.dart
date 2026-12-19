@@ -35,13 +35,13 @@ class _YourUsualCardState extends ConsumerState<YourUsualCard> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _added = true;
+      _added = skipped < order.items.length;
     });
     if (skipped > 0) {
       noticeSheet(
         context,
         isError: false,
-        title: 'Added to your bag',
+        title: _added ? 'Added to your bag' : 'Not available right now',
         message:
             '$skipped ${skipped == 1 ? 'item isn\'t' : 'items aren\'t'} on the menu right now, so we left ${skipped == 1 ? 'it' : 'them'} out.',
       );
@@ -65,6 +65,14 @@ class _YourUsualCardState extends ConsumerState<YourUsualCard> {
     if (last == null || menu == null || last.items.isEmpty) {
       return const SizedBox.shrink();
     }
+    final orderableIds = {
+      for (final list in menu.values)
+        for (final p in list)
+          if (p.canOrder) p.id,
+    };
+    final canAdd = last.items.any(
+      (item) => orderableIds.contains(item.product),
+    );
     final primary = Theme.of(context).colorScheme.primary;
     final summary = last.items
         .map((i) => '${i.quantity}× ${i.name}')
@@ -133,7 +141,9 @@ class _YourUsualCardState extends ConsumerState<YourUsualCard> {
                     )
                   : FilledButton(
                       key: const ValueKey('add'),
-                      onPressed: _busy ? null : () => _addAll(last, menu),
+                      onPressed: _busy || !canAdd
+                          ? null
+                          : () => _addAll(last, menu),
                       style: FilledButton.styleFrom(
                         padding: EdgeInsets.symmetric(
                           horizontal: 12.w,
@@ -150,7 +160,7 @@ class _YourUsualCardState extends ConsumerState<YourUsualCard> {
                       ),
                       child: _busy
                           ? BusyDot(color: Colors.white, size: 14)
-                          : const Text('Add to bag'),
+                          : Text(canAdd ? 'Add to bag' : 'Sold out'),
                     ),
             ),
           ],

@@ -25,10 +25,10 @@ import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/screens/cafe/cafe_item_details_screen.dart';
 import 'package:tnt_lh/screens/wishlist_screen.dart';
 import 'package:tnt_lh/widgets/store_switcher.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/skeleton.dart';
-import 'package:tnt_lh/utils/snack_bar_utils.dart';
 
 class BrandHomeContent extends ConsumerStatefulWidget {
   final String brand; // 'teasntrees' or 'littleh'
@@ -69,6 +69,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     }
     return out;
   }
+
   final Map<String, GlobalKey> _sectionKeys = {};
 
   /// A notifier, not state: following the scroll must only rebuild the chip
@@ -399,7 +400,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
 
     // Eggless only for bakery items that contain egg (food type set per item
     // in the admin panel); drinks and the rest never offer it.
-    final bool offersEggless = product.brand == 'littleh' && product.canBeEggless;
+    final bool offersEggless =
+        product.brand == 'littleh' && product.canBeEggless;
 
     if (hasSizeOptions || isCake || offersEggless) {
       _openAddToCartSheet(context, product);
@@ -410,22 +412,10 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     // count changes at once (with a light tap); a failure rolls back and says
     // so. A "added to bag!" message for every tap only covered the menu.
     HapticFeedback.lightImpact();
-    _addDirectly(product);
-  }
-
-  Future<void> _addDirectly(Product product) async {
-    try {
-      await ref
-          .read(cartProvider.notifier)
-          .addToCart(product: product, quantity: 1);
-    } catch (_) {
-      if (!mounted) return;
-      SnackBarUtils.showThemedSnackBar(
-        context: context,
-        message: "Couldn't add ${product.name}. Please try again.",
-        isError: true,
-      );
-    }
+    ref
+        .read(cartProvider.notifier)
+        .addToCart(product: product, quantity: 1)
+        .catchError((_) {});
   }
 
   @override
@@ -570,8 +560,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                             SliverToBoxAdapter(child: _buildFilterRow()),
                             ...(_allMode
                                 ? (_filtering
-                                    ? _filteredMenuSlivers()
-                                    : _sectionSlivers(categoriesAsync))
+                                      ? _filteredMenuSlivers()
+                                      : _sectionSlivers(categoriesAsync))
                                 : _productSlivers(productsAsync)),
                           ],
                         ),
@@ -660,8 +650,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                       SliverToBoxAdapter(child: _buildFilterRow()),
                       ...(_allMode
                           ? (_filtering
-                              ? _filteredMenuSlivers()
-                              : _sectionSlivers(categoriesAsync))
+                                ? _filteredMenuSlivers()
+                                : _sectionSlivers(categoriesAsync))
                           : _productSlivers(productsAsync)),
                     ],
                   ),
@@ -689,7 +679,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                 final top = ref
                     .watch(popularProductsProvider(widget.brand))
                     .value
-                    ?.firstOrNull;
+                    ?.where((p) => p.canOrder) // never promote a sold-out dish
+                    .firstOrNull;
                 final lines = ref
                     .watch(greetingLinesProvider(widget.brand))
                     .value;
@@ -1155,7 +1146,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                 ),
                 if (trailing != null) ...[
                   SizedBox(width: 4.w),
-                  Icon(trailing, size: 14.sp, color: on ? primary : Colors.black54),
+                  Icon(
+                    trailing,
+                    size: 14.sp,
+                    color: on ? primary : Colors.black54,
+                  ),
                 ],
               ],
             ),
@@ -1205,11 +1200,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
             },
             // Tap cycles: off, low to high, high to low, off.
             onTap: () => setState(() {
-              _sort = _PriceSort.values[(_sort.index + 1) % _PriceSort.values.length];
+              _sort = _PriceSort
+                  .values[(_sort.index + 1) % _PriceSort.values.length];
             }),
           ),
-          if (_filtering)
-            chip(label: 'Clear', on: false, onTap: _clearFilters),
+          if (_filtering) chip(label: 'Clear', on: false, onTap: _clearFilters),
         ],
       ),
     );
@@ -1762,6 +1757,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                             ),
                           ),
                         ),
+                      if (!product.canOrder)
+                        NotAvailableOverlay(
+                          inset: 4.r,
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
                       // Wishlist heart, top-right.
                       Positioned(
                         top: 10,
@@ -1813,84 +1813,88 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                         ),
                       ),
                       // Add / stepper, bottom-right, floating on the image.
-                      Positioned(
-                        bottom: 10,
-                        right: 10,
-                        // The + grows into the stepper, and back.
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 260),
-                          switchInCurve: Curves.easeOutBack,
-                          switchOutCurve: Curves.easeIn,
-                          transitionBuilder: (child, anim) => ScaleTransition(
-                            scale: anim,
-                            alignment: Alignment.centerRight,
-                            child: FadeTransition(opacity: anim, child: child),
-                          ),
-                          child: cartQty > 0
-                              ? KeyedSubtree(
-                                  key: const ValueKey('stepper'),
-                                  child: _gridStepper(
-                                    qty: cartQty,
-                                    primary: primary,
-                                    onMinus: () {
-                                      if (cartItemId == null) return;
-                                      if (cartQty == 1) {
-                                        ref
-                                            .read(cartProvider.notifier)
-                                            .removeItem(
-                                              cartItemId,
-                                              brand: product.brand,
-                                            );
-                                      } else {
+                      if (product.canOrder)
+                        Positioned(
+                          bottom: 10,
+                          right: 10,
+                          // The + grows into the stepper, and back.
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOutBack,
+                            switchOutCurve: Curves.easeIn,
+                            transitionBuilder: (child, anim) => ScaleTransition(
+                              scale: anim,
+                              alignment: Alignment.centerRight,
+                              child: FadeTransition(
+                                opacity: anim,
+                                child: child,
+                              ),
+                            ),
+                            child: cartQty > 0
+                                ? KeyedSubtree(
+                                    key: const ValueKey('stepper'),
+                                    child: _gridStepper(
+                                      qty: cartQty,
+                                      primary: primary,
+                                      onMinus: () {
+                                        if (cartItemId == null) return;
+                                        if (cartQty == 1) {
+                                          ref
+                                              .read(cartProvider.notifier)
+                                              .removeItem(
+                                                cartItemId,
+                                                brand: product.brand,
+                                              );
+                                        } else {
+                                          ref
+                                              .read(cartProvider.notifier)
+                                              .updateQuantity(
+                                                cartItemId,
+                                                cartQty - 1,
+                                              );
+                                        }
+                                      },
+                                      onPlus: () {
+                                        if (cartItemId == null) return;
                                         ref
                                             .read(cartProvider.notifier)
                                             .updateQuantity(
                                               cartItemId,
-                                              cartQty - 1,
+                                              cartQty + 1,
                                             );
-                                      }
-                                    },
-                                    onPlus: () {
-                                      if (cartItemId == null) return;
-                                      ref
-                                          .read(cartProvider.notifier)
-                                          .updateQuantity(
-                                            cartItemId,
-                                            cartQty + 1,
-                                          );
-                                    },
-                                  ),
-                                )
-                              : TactileButton(
-                                  key: const ValueKey('add'),
-                                  onTap: () => _handleQuickAdd(product),
-                                  child: Container(
-                                    height: 34.w,
-                                    width: 34.w,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.15,
+                                      },
+                                    ),
+                                  )
+                                : TactileButton(
+                                    key: const ValueKey('add'),
+                                    onTap: () => _handleQuickAdd(product),
+                                    child: Container(
+                                      height: 34.w,
+                                      width: 34.w,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.15,
+                                            ),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 3),
                                           ),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(
-                                      PhosphorIcons.plus(
-                                        PhosphorIconsStyle.bold,
+                                        ],
                                       ),
-                                      color: primary,
-                                      size: 18.sp,
+                                      child: Icon(
+                                        PhosphorIcons.plus(
+                                          PhosphorIconsStyle.bold,
+                                        ),
+                                        color: primary,
+                                        size: 18.sp,
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -2044,7 +2048,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
     return base;
   }
 
-  void _addToCart() {
+  void _addToCart(Product product) {
     final List<String> customizations = [];
     if (_selectedSize != null) customizations.add("Size: $_selectedSize");
     if (_isEggless) customizations.add("Eggless");
@@ -2064,7 +2068,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
     // Reconcile in the background; surface a failure instead of swallowing it.
     notifier
         .addToCart(
-          product: widget.product,
+          product: product,
           quantity: _quantity,
           customization: customization,
         )
@@ -2076,6 +2080,16 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
   Widget build(BuildContext context) {
     final themeColor = Theme.of(context).colorScheme.primary;
     final isLittleH = widget.product.brand == 'littleh';
+    final product = currentMenuProduct(ref, widget.product);
+    if (product == null || !product.canOrder) {
+      // It sold out while the sheet was open.
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(24.r),
+          child: const NotAvailableBar(),
+        ),
+      );
+    }
 
     return Container(
       padding: EdgeInsets.all(24.r),
@@ -2266,7 +2280,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
 
           SizedBox(height: 20.h),
           TactileButton(
-            onTap: _addToCart,
+            onTap: () => _addToCart(product),
             child: Container(
               height: 48.h,
               width: double.infinity,

@@ -33,7 +33,7 @@ Future<int> addOrderToBag(
   var skipped = 0;
   for (final item in order.items) {
     final product = byId[item.product];
-    if (product == null || !product.isAvailable) {
+    if (product == null || !product.canOrder) {
       skipped++;
       continue;
     }
