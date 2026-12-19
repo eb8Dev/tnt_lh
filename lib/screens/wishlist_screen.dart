@@ -2,6 +2,7 @@ import 'package:tnt_lh/core/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:tnt_lh/utils/formatters.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/error_retry_view.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -180,15 +181,9 @@ class WishlistScreen extends ConsumerWidget {
                     ),
                   ),
                   if (!available)
-                    const Positioned.fill(
-                      child: ColoredBox(
-                        color: Color(0xCCEEEEEE),
-                        child: Center(
-                          child: Text(
-                            'Not available right now',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
+                    NotAvailableOverlay(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24.r),
                       ),
                     ),
                   Positioned(

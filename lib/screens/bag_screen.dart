@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/app_sheets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -733,7 +734,19 @@ class _BagScreenState extends ConsumerState<BagScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (blocked) const Text('Remove unavailable items to check out.'),
+              if (blocked)
+                Padding(
+                  padding: EdgeInsets.only(bottom: Space.xs.h),
+                  child: Text(
+                    'Remove unavailable items to check out.',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.red.shade700,
+                    ),
+                  ),
+                ),
               _AddressStrip(
                 loading: addresses.isLoading && !addresses.hasValue,
                 address: addresses.value?.selected,
@@ -1085,7 +1098,15 @@ class _ItemRow extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (!item.product.canOrder) const Text('Not available right now'),
+              if (!item.product.canOrder)
+                Text(
+                  notAvailableText,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12.sp,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.red.shade700,
+                  ),
+                ),
               if (item.customization != null &&
                   item.customization!.isNotEmpty) ...[
                 Gap(2),

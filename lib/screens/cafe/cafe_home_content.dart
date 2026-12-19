@@ -25,6 +25,7 @@ import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/screens/cafe/cafe_item_details_screen.dart';
 import 'package:tnt_lh/screens/wishlist_screen.dart';
 import 'package:tnt_lh/widgets/store_switcher.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/skeleton.dart';
@@ -678,7 +679,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                 final top = ref
                     .watch(popularProductsProvider(widget.brand))
                     .value
-                    ?.firstOrNull;
+                    ?.where((p) => p.canOrder) // never promote a sold-out dish
+                    .firstOrNull;
                 final lines = ref
                     .watch(greetingLinesProvider(widget.brand))
                     .value;
@@ -1755,6 +1757,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                             ),
                           ),
                         ),
+                      if (!product.canOrder)
+                        NotAvailableOverlay(
+                          inset: 4.r,
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
                       // Wishlist heart, top-right.
                       Positioned(
                         top: 10,
@@ -1806,21 +1813,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                         ),
                       ),
                       // Add / stepper, bottom-right, floating on the image.
-                      if (!product.canOrder)
-                        const Positioned.fill(
-                          child: IgnorePointer(
-                            child: ColoredBox(
-                              color: Color(0xCCEEEEEE),
-                              child: Center(
-                                child: Text(
-                                  'Not available right now',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                      else
+                      if (product.canOrder)
                         Positioned(
                           bottom: 10,
                           right: 10,
@@ -2089,10 +2082,11 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
     final isLittleH = widget.product.brand == 'littleh';
     final product = currentMenuProduct(ref, widget.product);
     if (product == null || !product.canOrder) {
-      return const SafeArea(
+      // It sold out while the sheet was open.
+      return SafeArea(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Not available right now'),
+          padding: EdgeInsets.all(24.r),
+          child: const NotAvailableBar(),
         ),
       );
     }

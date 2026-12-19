@@ -14,6 +14,7 @@ import 'package:tnt_lh/models/product_model.dart';
 import 'package:tnt_lh/providers/cart_provider.dart';
 import 'package:tnt_lh/providers/product_provider.dart';
 import 'package:tnt_lh/providers/wishlist_provider.dart';
+import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 
@@ -450,7 +451,7 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
         builder: (context, ref, _) {
           final product = currentMenuProduct(ref, widget.product);
           if (product == null || !product.canOrder) {
-            return const Center(child: Text('Not available right now'));
+            return const NotAvailableBar();
           }
           // What's already in the bag, so "- 1 +" reads as "how many more"
           // and not as the bag's quantity.
