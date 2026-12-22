@@ -8,6 +8,7 @@ import 'package:tnt_lh/core/spacing.dart';
 import 'package:tnt_lh/providers/address_provider.dart';
 import 'package:tnt_lh/screens/address_book_screen.dart';
 import 'package:tnt_lh/screens/address_form_screen.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
 
 /// "Home ▾ / Flat 302, Lakshmipuram...": where the next order goes, at the top
 /// of the menu, as in every delivery app. Tapping it switches address; the bag
@@ -23,8 +24,9 @@ class DeliverToHeader extends ConsumerWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(12.r),
-      onTap: () {
+      onTap: () async {
         HapticFeedback.selectionClick();
+        if (!await signInFirst(ref) || !context.mounted) return;
         if (book == null || book.addresses.isEmpty) {
           openAddressEditor(context);
         } else {

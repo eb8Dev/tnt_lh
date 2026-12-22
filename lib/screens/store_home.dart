@@ -18,6 +18,9 @@ import 'package:tnt_lh/services/notification_service.dart';
 import 'package:tnt_lh/services/update_service.dart';
 import 'package:tnt_lh/widgets/store_transition_overlay.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/providers/auth_provider.dart';
+import 'package:tnt_lh/screens/cafe/guest_profile.dart';
 
 class StoreHomeScreen extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -186,11 +189,19 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final brand = ref.watch(brandProvider);
+    final signedIn = ref.watch(authProvider.select((s) => s.isAuthenticated));
 
     final List<Widget> pages = [
       BrandHomeContent(brand: brand, onSelectStore: _switchToBrand),
-      const OrdersScreen(),
-      const CafeProfileScreen(),
+      if (signedIn)
+        const OrdersScreen()
+      else
+        const SignInPanel(
+          icon: PhosphorIconsRegular.receipt,
+          title: 'Your orders',
+          message: 'Sign in to order, follow your orders and order again.',
+        ),
+      if (signedIn) const CafeProfileScreen() else const GuestProfile(),
     ];
 
     // Landscape tablets: navigation moves to a rail on the left, so the

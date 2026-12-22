@@ -29,6 +29,7 @@ import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/skeleton.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
 
 class BrandHomeContent extends ConsumerStatefulWidget {
   final String brand; // 'teasntrees' or 'littleh'
@@ -386,7 +387,9 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     );
   }
 
-  void _handleQuickAdd(Product product) {
+  Future<void> _handleQuickAdd(Product product) async {
+    // The bag needs an account; browsing doesn't.
+    if (!await signInFirst(ref) || !mounted) return;
     // Open the options sheet only when there is a real choice to make — any
     // choice that changes the price must be explicit before it hits the cart.
     final bool hasSizeOptions = product.sizeOptions.isNotEmpty;
@@ -819,7 +822,8 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
 
   Widget _buildWishlistButton(BuildContext context) {
     return TactileButton(
-      onTap: () {
+      onTap: () async {
+        if (!await signInFirst(ref) || !context.mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => WishlistScreen()),
@@ -1776,9 +1780,12 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                                   orElse: () => false,
                                 );
                             return TactileButton(
-                              onTap: () => ref
-                                  .read(wishlistProvider.notifier)
-                                  .toggleFavorite(product),
+                              onTap: () async {
+                                if (!await signInFirst(ref)) return;
+                                ref
+                                    .read(wishlistProvider.notifier)
+                                    .toggleFavorite(product);
+                              },
                               child: Container(
                                 padding: EdgeInsets.all(6.r),
                                 decoration: BoxDecoration(
@@ -2048,7 +2055,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
     return base;
   }
 
-  void _addToCart(Product product) {
+  Future<void> _addToCart(Product product) async {
     final List<String> customizations = [];
     if (_selectedSize != null) customizations.add("Size: $_selectedSize");
     if (_isEggless) customizations.add("Eggless");
@@ -2059,6 +2066,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
         ? customizations.join(", ")
         : null;
 
+    if (!await signInFirst(ref) || !mounted) return;
     final notifier = ref.read(cartProvider.notifier);
     // Close immediately. The cart updates optimistically (the bag icon hops),
     // so awaiting the network here just froze the sheet for a couple of seconds.
