@@ -18,6 +18,7 @@ import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/widgets/product_gallery.dart';
 
 class ItemDetailsScreen extends ConsumerStatefulWidget {
   final Product product;
@@ -91,10 +92,10 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
                 SizedBox(width: 8.w),
               ],
               flexibleSpace: FlexibleSpaceBar(
-                background: ProductImage(
-                  url: widget.product.image,
+                background: ProductGallery(
+                  photos: widget.product.images,
+                  cover: widget.product.image,
                   isLittleH: isLittleH,
-                  iconSize: 80,
                 ),
               ),
             ),

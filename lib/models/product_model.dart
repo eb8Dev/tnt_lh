@@ -48,6 +48,10 @@ class Product {
   final String name;
   final String? description;
   final String? image;
+
+  /// Every photo, in order; the first is [image], the cover. Never empty when
+  /// there is a photo at all.
+  final List<String> images;
   final String? categoryId;
   final String? categoryName;
   final String brand; // 'teasntrees' or 'littleh'
@@ -70,6 +74,7 @@ class Product {
     required this.name,
     this.description,
     this.image,
+    this.images = const [],
     this.categoryId,
     this.categoryName,
     required this.brand,
@@ -134,6 +139,7 @@ class Product {
       name: json['name'] ?? '',
       description: json['description'] ?? '',
       image: json['image'],
+      images: _photos(json),
       categoryId: catId,
       categoryName: catName,
       brand: productBrand,
@@ -207,4 +213,16 @@ class CakePricing {
 String? _url(dynamic v) {
   final s = v?.toString().trim() ?? '';
   return s.startsWith('http') ? s : null;
+}
+
+/// The product's photos from the API: `images` when the server sends them,
+/// else the one `image` (servers and products from before galleries).
+List<String> _photos(Map<String, dynamic> json) {
+  bool real(Object? u) => u is String && u.startsWith('http');
+  final list = (json['images'] is List ? json['images'] as List : const [])
+      .where(real)
+      .cast<String>()
+      .toList();
+  if (list.isNotEmpty) return list;
+  return real(json['image']) ? [json['image'] as String] : const [];
 }
