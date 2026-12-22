@@ -39,6 +39,14 @@ Upload an AAB to a Play track
 
 Upload store screenshots only
 
+### android upload_listing
+
+```sh
+[bundle exec] fastlane android upload_listing
+```
+
+Upload the store listing (text, icon, feature graphic)
+
 ----
 
 This README.md is auto-generated and will be re-generated every time [_fastlane_](https://fastlane.tools) is run.

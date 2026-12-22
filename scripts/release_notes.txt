@@ -1,4 +1,5 @@
-- Opens reliably on slow or patchy connections: if the server can't be reached, the app says so and lets you try again
-- Now called TAC Eats, with a new icon
-- Filter the menu by Veg, Egg or Chicken, and sort by price
-- Veg, egg and non-veg marks on every item; eggless offered on items made with egg
+- Look around the menu without an account; we ask you to sign in only when you add to your bag
+- Swipe through several photos of an item, on the menu and on its page
+- Switch between Teas N Trees and Cream N Crust from their icons at the top
+- Pay online with UPI or card, or pay on delivery
+- Pick up your order from the store, or have it delivered

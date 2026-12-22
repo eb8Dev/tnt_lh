@@ -17,6 +17,8 @@ import 'package:tnt_lh/providers/wishlist_provider.dart';
 import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/widgets/product_gallery.dart';
 
 class ItemDetailsScreen extends ConsumerStatefulWidget {
   final Product product;
@@ -90,10 +92,10 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
                 SizedBox(width: 8.w),
               ],
               flexibleSpace: FlexibleSpaceBar(
-                background: ProductImage(
-                  url: widget.product.image,
+                background: ProductGallery(
+                  photos: widget.product.images,
+                  cover: widget.product.image,
                   isLittleH: isLittleH,
-                  iconSize: 80,
                 ),
               ),
             ),
@@ -142,6 +144,7 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
             tooltip: isFav ? 'Remove from wishlist' : 'Add to wishlist',
             onPressed: () async {
               HapticFeedback.selectionClick();
+              if (!await signInFirst(ref)) return;
               try {
                 await ref
                     .read(wishlistProvider.notifier)
@@ -522,7 +525,10 @@ class _ItemDetailsScreenState extends ConsumerState<ItemDetailsScreen> {
                   SizedBox(width: 16.w),
                   Expanded(
                     child: TactileButton(
-                      onTap: () {
+                      onTap: () async {
+                        if (!await signInFirst(ref) || !context.mounted) {
+                          return;
+                        }
                         final List<String> customizations = [];
                         if (_selectedSize != null) {
                           customizations.add("Size: $_selectedSize");

@@ -4,56 +4,46 @@ needs NO real SMS.
 
   Phone: 9515409973    Code: 123456
 
-Steps: go past the intro -> enter the phone number -> Send code -> enter the
-code -> Verify.
+Steps: the app opens on the menu. Tap Profile (or add something to the bag)
+-> Sign in -> enter the phone number -> Send code -> enter the code -> Verify.
 
 1. PURPOSE AND AUDIENCE
 Teas N Trees (a cafe) and Cream N Crust (a bakery) are two physical stores in
 Guntur, India, run by the same owner. The app lets their customers order food
-and drinks from either store for home delivery, and follow the order.
+and drinks from either store for delivery or pickup, and follow the order.
 
 2. MAIN FEATURES
-The switch at the top of the home screen changes store. Add items to the cart,
-open the cart, choose or add a delivery address, and place the order. Orders
-appear under Orders with live status and a map once a rider is assigned.
+The app opens on the menu, without an account. The two store icons at the top
+right switch store. Items can be browsed, filtered and opened (swipe the photo
+for more). Signing in is asked for only when adding to the bag, saving an item,
+or opening Orders, addresses or the profile. Then: open the bag, choose
+delivery or pickup, choose or add an address, and place the order. Orders show
+live status, and a map once a rider is assigned.
 
 3. PAYMENTS
-Everything sold is physical food and drink, delivered. Payment is cash on
-delivery. There is no digital content, so there is no In-App Purchase.
+Everything sold is physical food and drink from the two stores. Customers pay
+online through Razorpay (UPI, cards) or in cash on delivery. There is no
+digital content, so there is no In-App Purchase.
 
 4. LOCATION
 Location is used only while the app is open, to set the delivery address and
 show the order on the map. It is never tracked in the background.
 
 5. SIGN-IN AND ACCOUNT DELETION
-Phone number, Google and Sign in with Apple are offered.
-After Sign in with Apple (or Google) a new account is asked for a phone
-number for deliveries: type any 10-digit number other than the demo number
-above. No SMS is sent for it.
-(The earlier rejection of 1.0.0 (7) - Sign in with Apple failing - was a
-server-side fault that blocked creating new accounts. It is fixed.) Account deletion is
-in Profile -> Delete account.
+Phone number, Google and Sign in with Apple are offered. After Sign in with
+Apple (or Google) a new account is asked for a phone number for deliveries:
+type any 10-digit number other than the demo number above. No SMS is sent for
+it. Account deletion is in Profile -> Delete account.
 
-6. THE PREVIOUS REVIEW (11 November)
-Our reply to that review was sent in Resolution Center on 15 November, on the
-earlier submission. It is repeated here so it is with this version:
-- 2.1(a), demo account: on 11 November our server was down during a hosting
-  move, so sign-in could not finish. The move is complete and the demo
-  account above works.
-- 5.1.1(v), sign-in before the menu: TAC Eats is the ordering app for two
-  physical stores in Guntur. Each customer's delivery address decides which
-  store can serve them and what can be delivered, and every order is tied to
-  the customer's phone number for delivery and cash on delivery. Ordering is
-  the app's purpose, and every part of it is account-based. If you still
-  require the menu to be browsable without an account, please say so and we
-  will add it in the next build.
-
-7. THE REVIEW OF 13 DECEMBER (stuck at the splash screen, iPad)
-Fixed in this version. When a previously signed-in account is restored on
-launch, the app signs in with our server behind the launch screen; on a slow
-or stalled connection that step could wait indefinitely. It is now limited
-(20 seconds), the remote configuration fetch is limited to 6 seconds, and if
-starting up ever takes longer than 30 seconds the app shows "Can't reach TAC
-Eats" with a Try again button instead of the launch screen. Tested on iPad
-Air (11-inch) with a fresh install, a restored session, and an unreachable
-server.
+6. THE REVIEW OF 22 DECEMBER (1.5.0)
+- 2.1(a), Sign in with Apple showed an error (iPad Air 11-inch M3): the fault
+  was on our server, not in the app. An old database rule wrongly treated
+  every new account without a phone number as a duplicate, so the first
+  sign-in of any new Apple or Google account failed. We removed it on 23
+  December and verified on the live server with a fresh Apple ID: the account
+  is created, asked for a phone number, and can sign in again and be deleted.
+- 5.1.1(v), registration before browsing: changed in this version. The app now
+  opens on the menu with no account; the whole menu of both stores can be
+  browsed, searched and filtered. Sign-in is asked for only for features that
+  need an account (the bag and ordering, saved items, addresses, orders,
+  profile), and can be dismissed with "Not now".

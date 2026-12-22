@@ -18,6 +18,9 @@ import 'package:tnt_lh/services/notification_service.dart';
 import 'package:tnt_lh/services/update_service.dart';
 import 'package:tnt_lh/widgets/store_transition_overlay.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/providers/auth_provider.dart';
+import 'package:tnt_lh/screens/cafe/guest_profile.dart';
 
 class StoreHomeScreen extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -150,33 +153,14 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
     );
   }
 
-  /// Cross into a specific store from the top segmented switcher. No-ops if it's
-  /// already the active brand. The full-screen radial wipe (kept from the old
-  /// FAB) sells the "you're entering a different store" moment; it now
-  /// originates from the top where the switcher lives.
-  void _switchToBrand(String targetBrand) {
-    final currentBrand = ref.read(brandProvider);
-    if (targetBrand == currentBrand) return;
-
-    HapticFeedback.selectionClick();
-
-    final targetColor = targetBrand == 'teasntrees'
-        ? const Color(0xFF57733C)
-        : Brands.bakeryColor;
-
-    final targetLogo = Brands.logo(targetBrand);
-
-    // Teas N Trees is the left segment, Cream N Crust the right — start the wipe
-    // under whichever one was tapped, up near the switcher.
-    final originAlignment = targetBrand == 'teasntrees'
-        ? const Alignment(-0.6, -0.82)
-        : const Alignment(0.6, -0.82);
-
+  /// Cross into the other store. [origin] is where its icon was tapped in the
+  /// top bar: the switch opens from there and closes back into it.
+  void _switchToBrand(String targetBrand, Offset origin) {
+    if (targetBrand == ref.read(brandProvider)) return;
     StoreTransitionOverlay.show(
       context,
-      color: targetColor,
-      logoAsset: targetLogo,
-      originAlignment: originAlignment,
+      brand: targetBrand,
+      origin: origin,
       onTransitionPoint: () {
         ref.read(brandProvider.notifier).setBrand(targetBrand);
       },
@@ -186,11 +170,19 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final brand = ref.watch(brandProvider);
+    final signedIn = ref.watch(authProvider.select((s) => s.isAuthenticated));
 
     final List<Widget> pages = [
       BrandHomeContent(brand: brand, onSelectStore: _switchToBrand),
-      const OrdersScreen(),
-      const CafeProfileScreen(),
+      if (signedIn)
+        const OrdersScreen()
+      else
+        const SignInPanel(
+          icon: PhosphorIconsRegular.receipt,
+          title: 'Your orders',
+          message: 'Sign in to order, follow your orders and order again.',
+        ),
+      if (signedIn) const CafeProfileScreen() else const GuestProfile(),
     ];
 
     // Landscape tablets: navigation moves to a rail on the left, so the

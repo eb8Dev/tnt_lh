@@ -1,0 +1,2 @@
+- Sold-out items stay on the menu and say "Not available right now", so you can see what will be back
+- Your bag tells you if something has run out before you place the order

@@ -10,7 +10,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:tnt_lh/firebase_options.dart';
-import 'package:tnt_lh/auth/auth_flow.dart';
 import 'package:tnt_lh/auth/launch_screen.dart';
 import 'package:tnt_lh/auth/complete_profile_screen.dart';
 import 'package:tnt_lh/auth/phone_sign_in.dart';
@@ -246,25 +245,25 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    // The splash fades into the menu; into sign-in it hands over directly,
-    // because both show the same wall.
+    // The splash fades into the menu.
     final child = _screen(context);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       layoutBuilder: (current, previous) =>
           Stack(children: [...previous, ?current]),
-      transitionBuilder: (c, anim) => c is AuthFlow
-          ? c
-          : FadeTransition(opacity: anim, child: c),
+      transitionBuilder: (c, anim) => FadeTransition(opacity: anim, child: c),
       child: child,
     );
   }
 
   Widget _screen(BuildContext context) {
     final authState = ref.watch(authProvider);
-    ref.listen(authProvider.select((s) => s.isAuthenticated || s.requiresRegistration), (_, signedIn) {
-      if (signedIn) ref.invalidate(phoneSignInProvider);
-    });
+    ref.listen(
+      authProvider.select((s) => s.isAuthenticated || s.requiresRegistration),
+      (_, signedIn) {
+        if (signedIn) ref.invalidate(phoneSignInProvider);
+      },
+    );
 
     if ((authState.isLoading &&
             !authState.isAuthenticated &&
@@ -353,10 +352,11 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
       });
     }
 
-    return const AuthFlow();
+    // Signed out: the menu, like any shop window. Sign-in opens when the
+    // customer does something that needs an account (auth/sign_in_gate.dart).
+    return const StoreHomeScreen();
   }
 }
-
 
 /// Shown when starting up takes longer than it should: almost always no
 /// connection, or a server that is not answering.

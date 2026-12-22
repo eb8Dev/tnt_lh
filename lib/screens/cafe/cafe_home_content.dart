@@ -29,12 +29,14 @@ import 'package:tnt_lh/widgets/not_available.dart';
 import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/skeleton.dart';
+import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/widgets/product_gallery.dart';
 
 class BrandHomeContent extends ConsumerStatefulWidget {
   final String brand; // 'teasntrees' or 'littleh'
 
   /// Called with the brand the user picked in the top store switcher.
-  final ValueChanged<String>? onSelectStore;
+  final void Function(String brand, Offset origin)? onSelectStore;
   const BrandHomeContent({super.key, required this.brand, this.onSelectStore});
 
   @override
@@ -386,7 +388,9 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     );
   }
 
-  void _handleQuickAdd(Product product) {
+  Future<void> _handleQuickAdd(Product product) async {
+    // The bag needs an account; browsing doesn't.
+    if (!await signInFirst(ref) || !mounted) return;
     // Open the options sheet only when there is a real choice to make — any
     // choice that changes the price must be explicit before it hits the cart.
     final bool hasSizeOptions = product.sizeOptions.isNotEmpty;
@@ -480,32 +484,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                                   16.w,
                                   0,
                                 ),
-                                child: const DeliverToHeader(),
-                              ),
-                            ),
-                            // Store switcher + wishlist + greeting scroll away — they're
-                            // only needed now and then, so browsing reclaims their space.
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  16.w,
-                                  8.h,
-                                  16.w,
-                                  0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: StoreSwitcher(
-                                        activeBrand: widget.brand,
-                                        onSelect: (b) =>
-                                            widget.onSelectStore?.call(b),
-                                      ),
-                                    ),
-                                    SizedBox(width: 10.w),
-                                    _buildWishlistButton(context),
-                                  ],
-                                ),
+                                child: _buildTopBar(context),
                               ),
                             ),
                             SliverToBoxAdapter(
@@ -583,27 +562,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
-                          child: const DeliverToHeader(),
-                        ),
-                      ),
-                      // Store switcher + wishlist + greeting scroll away — they're
-                      // only needed now and then, so browsing reclaims their space.
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: StoreSwitcher(
-                                  activeBrand: widget.brand,
-                                  onSelect: (b) =>
-                                      widget.onSelectStore?.call(b),
-                                ),
-                              ),
-                              SizedBox(width: 10.w),
-                              _buildWishlistButton(context),
-                            ],
-                          ),
+                          child: _buildTopBar(context),
                         ),
                       ),
                       SliverToBoxAdapter(child: _buildGreeting(isLittleH)),
@@ -817,20 +776,36 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     );
   }
 
+  /// Where the order goes, then the two stores and saved items at the end,
+  /// in reach of the thumb's arc on the way across.
+  Widget _buildTopBar(BuildContext context) => Row(
+    children: [
+      const Expanded(child: DeliverToHeader()),
+      SizedBox(width: 8.w),
+      StoreSwitcher(
+        activeBrand: widget.brand,
+        onSelect: (b, origin) => widget.onSelectStore?.call(b, origin),
+      ),
+      SizedBox(width: 8.w),
+      _buildWishlistButton(context),
+    ],
+  );
+
   Widget _buildWishlistButton(BuildContext context) {
     return TactileButton(
-      onTap: () {
+      onTap: () async {
+        if (!await signInFirst(ref) || !context.mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => WishlistScreen()),
         );
       },
       child: Container(
-        height: 46.h,
+        height: 46.w,
         width: 46.w,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14.r),
+          shape: BoxShape.circle,
           border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
           boxShadow: [
             BoxShadow(
@@ -1714,9 +1689,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                           borderRadius: BorderRadius.circular(12.r),
                           child: Hero(
                             tag: '$heroPrefix${product.id}',
-                            child: ProductImage(
-                              url: product.image,
+                            child: ProductGallery(
+                              photos: product.images,
+                              cover: product.image,
                               isLittleH: isLittleH,
+                              compact: true,
                               iconSize: 40,
                             ),
                           ),
@@ -1776,9 +1753,12 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                                   orElse: () => false,
                                 );
                             return TactileButton(
-                              onTap: () => ref
-                                  .read(wishlistProvider.notifier)
-                                  .toggleFavorite(product),
+                              onTap: () async {
+                                if (!await signInFirst(ref)) return;
+                                ref
+                                    .read(wishlistProvider.notifier)
+                                    .toggleFavorite(product);
+                              },
                               child: Container(
                                 padding: EdgeInsets.all(6.r),
                                 decoration: BoxDecoration(
@@ -2048,7 +2028,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
     return base;
   }
 
-  void _addToCart(Product product) {
+  Future<void> _addToCart(Product product) async {
     final List<String> customizations = [];
     if (_selectedSize != null) customizations.add("Size: $_selectedSize");
     if (_isEggless) customizations.add("Eggless");
@@ -2059,6 +2039,7 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
         ? customizations.join(", ")
         : null;
 
+    if (!await signInFirst(ref) || !mounted) return;
     final notifier = ref.read(cartProvider.notifier);
     // Close immediately. The cart updates optimistically (the bag icon hops),
     // so awaiting the network here just froze the sheet for a couple of seconds.

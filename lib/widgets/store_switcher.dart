@@ -1,13 +1,15 @@
-import 'package:tnt_lh/core/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:tnt_lh/core/brand.dart';
 
+/// The two stores as their icons, side by side at the end of the top bar.
+/// The open store's icon sits on a white disc; tapping the other one switches,
+/// and [onSelect] gets the centre of the tapped icon on screen, so the switch
+/// animation can open from it and close back into it.
 class StoreSwitcher extends StatelessWidget {
   final String activeBrand;
-  final ValueChanged<String> onSelect;
+  final void Function(String brand, Offset origin) onSelect;
 
   const StoreSwitcher({
     super.key,
@@ -18,121 +20,88 @@ class StoreSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final isTnt = activeBrand == 'teasntrees';
-
-    return SizedBox(
-      height: 40.h,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: primary.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: primary.withValues(alpha: 0.08)),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final segmentWidth = constraints.maxWidth / 2;
-
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  left: isTnt ? 0 : segmentWidth,
-                  top: 0,
-                  bottom: 0,
-                  width: segmentWidth,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.06),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: _segment(
-                        context,
-                        brand: 'teasntrees',
-                        label: Brands.cafeName,
-                        icon: PhosphorIcons.coffee(PhosphorIconsStyle.fill),
-                        active: isTnt,
-                        primary: primary,
-                      ),
-                    ),
-                    Expanded(
-                      child: _segment(
-                        context,
-                        brand: 'littleh',
-                        label: Brands.bakeryName,
-                        icon: PhosphorIcons.cake(PhosphorIconsStyle.fill),
-                        active: !isTnt,
-                        primary: primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
+    return Container(
+      height: 46.w,
+      padding: EdgeInsets.all(4.w),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(23.w),
+        border: Border.all(color: primary.withValues(alpha: 0.10)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _StoreIcon(
+            brand: Brands.cafeKey,
+            active: !Brands.isBakery(activeBrand),
+            onSelect: onSelect,
+          ),
+          SizedBox(width: 2.w),
+          _StoreIcon(
+            brand: Brands.bakeryKey,
+            active: Brands.isBakery(activeBrand),
+            onSelect: onSelect,
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _segment(
-    BuildContext context, {
-    required String brand,
-    required String label,
-    required IconData icon,
-    required bool active,
-    required Color primary,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () {
-        if (brand == activeBrand) return;
+class _StoreIcon extends StatelessWidget {
+  final String brand;
+  final bool active;
+  final void Function(String brand, Offset origin) onSelect;
 
-        HapticFeedback.selectionClick();
-        onSelect(brand);
-      },
-      child: Center(
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          style: GoogleFonts.poppins(
-            fontSize: 12.5.sp,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: active ? primary : Colors.black45,
+  const _StoreIcon({
+    required this.brand,
+    required this.active,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final size = 38.w;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: active
+          ? '${Brands.name(brand)}, open now'
+          : 'Switch to ${Brands.name(brand)}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (active) return;
+          HapticFeedback.selectionClick();
+          final box = context.findRenderObject() as RenderBox?;
+          final origin = box == null
+              ? Offset.zero
+              : box.localToGlobal(box.size.center(Offset.zero));
+          onSelect(brand, origin);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          width: size,
+          height: size,
+          padding: EdgeInsets.all(active ? 5.w : 7.w),
+          decoration: BoxDecoration(
+            color: active ? Colors.white : Colors.transparent,
+            shape: BoxShape.circle,
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.10),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : const [],
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 18.w,
-                child: Icon(
-                  icon,
-                  size: 16.sp,
-                  color: active ? primary : Colors.black38,
-                ),
-              ),
-              SizedBox(width: 6.w),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Brands.nameStyle(label, DefaultTextStyle.of(context).style),
-              ),
-            ],
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 260),
+            opacity: active ? 1 : 0.55,
+            child: Image.asset(Brands.mark(brand), fit: BoxFit.contain),
           ),
         ),
       ),
