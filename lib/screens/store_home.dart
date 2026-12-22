@@ -153,33 +153,14 @@ class _StoreHomeScreenState extends ConsumerState<StoreHomeScreen> {
     );
   }
 
-  /// Cross into a specific store from the top segmented switcher. No-ops if it's
-  /// already the active brand. The full-screen radial wipe (kept from the old
-  /// FAB) sells the "you're entering a different store" moment; it now
-  /// originates from the top where the switcher lives.
-  void _switchToBrand(String targetBrand) {
-    final currentBrand = ref.read(brandProvider);
-    if (targetBrand == currentBrand) return;
-
-    HapticFeedback.selectionClick();
-
-    final targetColor = targetBrand == 'teasntrees'
-        ? const Color(0xFF57733C)
-        : Brands.bakeryColor;
-
-    final targetLogo = Brands.logo(targetBrand);
-
-    // Teas N Trees is the left segment, Cream N Crust the right — start the wipe
-    // under whichever one was tapped, up near the switcher.
-    final originAlignment = targetBrand == 'teasntrees'
-        ? const Alignment(-0.6, -0.82)
-        : const Alignment(0.6, -0.82);
-
+  /// Cross into the other store. [origin] is where its icon was tapped in the
+  /// top bar: the switch opens from there and closes back into it.
+  void _switchToBrand(String targetBrand, Offset origin) {
+    if (targetBrand == ref.read(brandProvider)) return;
     StoreTransitionOverlay.show(
       context,
-      color: targetColor,
-      logoAsset: targetLogo,
-      originAlignment: originAlignment,
+      brand: targetBrand,
+      origin: origin,
       onTransitionPoint: () {
         ref.read(brandProvider.notifier).setBrand(targetBrand);
       },

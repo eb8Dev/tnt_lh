@@ -30,12 +30,13 @@ import 'package:tnt_lh/widgets/tactile_button.dart';
 import 'package:tnt_lh/widgets/product_image.dart';
 import 'package:tnt_lh/widgets/skeleton.dart';
 import 'package:tnt_lh/auth/sign_in_gate.dart';
+import 'package:tnt_lh/widgets/product_gallery.dart';
 
 class BrandHomeContent extends ConsumerStatefulWidget {
   final String brand; // 'teasntrees' or 'littleh'
 
   /// Called with the brand the user picked in the top store switcher.
-  final ValueChanged<String>? onSelectStore;
+  final void Function(String brand, Offset origin)? onSelectStore;
   const BrandHomeContent({super.key, required this.brand, this.onSelectStore});
 
   @override
@@ -483,32 +484,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                                   16.w,
                                   0,
                                 ),
-                                child: const DeliverToHeader(),
-                              ),
-                            ),
-                            // Store switcher + wishlist + greeting scroll away — they're
-                            // only needed now and then, so browsing reclaims their space.
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  16.w,
-                                  8.h,
-                                  16.w,
-                                  0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: StoreSwitcher(
-                                        activeBrand: widget.brand,
-                                        onSelect: (b) =>
-                                            widget.onSelectStore?.call(b),
-                                      ),
-                                    ),
-                                    SizedBox(width: 10.w),
-                                    _buildWishlistButton(context),
-                                  ],
-                                ),
+                                child: _buildTopBar(context),
                               ),
                             ),
                             SliverToBoxAdapter(
@@ -586,27 +562,7 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
-                          child: const DeliverToHeader(),
-                        ),
-                      ),
-                      // Store switcher + wishlist + greeting scroll away — they're
-                      // only needed now and then, so browsing reclaims their space.
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: StoreSwitcher(
-                                  activeBrand: widget.brand,
-                                  onSelect: (b) =>
-                                      widget.onSelectStore?.call(b),
-                                ),
-                              ),
-                              SizedBox(width: 10.w),
-                              _buildWishlistButton(context),
-                            ],
-                          ),
+                          child: _buildTopBar(context),
                         ),
                       ),
                       SliverToBoxAdapter(child: _buildGreeting(isLittleH)),
@@ -820,6 +776,21 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
     );
   }
 
+  /// Where the order goes, then the two stores and saved items at the end,
+  /// in reach of the thumb's arc on the way across.
+  Widget _buildTopBar(BuildContext context) => Row(
+    children: [
+      const Expanded(child: DeliverToHeader()),
+      SizedBox(width: 8.w),
+      StoreSwitcher(
+        activeBrand: widget.brand,
+        onSelect: (b, origin) => widget.onSelectStore?.call(b, origin),
+      ),
+      SizedBox(width: 8.w),
+      _buildWishlistButton(context),
+    ],
+  );
+
   Widget _buildWishlistButton(BuildContext context) {
     return TactileButton(
       onTap: () async {
@@ -830,11 +801,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
         );
       },
       child: Container(
-        height: 46.h,
+        height: 46.w,
         width: 46.w,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14.r),
+          shape: BoxShape.circle,
           border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
           boxShadow: [
             BoxShadow(
@@ -1718,9 +1689,11 @@ class _BrandHomeContentState extends ConsumerState<BrandHomeContent> {
                           borderRadius: BorderRadius.circular(12.r),
                           child: Hero(
                             tag: '$heroPrefix${product.id}',
-                            child: ProductImage(
-                              url: product.image,
+                            child: ProductGallery(
+                              photos: product.images,
+                              cover: product.image,
                               isLittleH: isLittleH,
+                              compact: true,
                               iconSize: 40,
                             ),
                           ),

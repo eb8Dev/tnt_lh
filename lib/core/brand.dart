@@ -47,9 +47,15 @@ class Brands {
   // Cut from the supplied artwork; swap for the SVG when it arrives.
   static const String bakeryLogo = 'assets/images/cream_n_crust_logo.png';
 
+  /// The icon alone, no wordmark (cut from the client's logo files): the
+  /// store switcher and the switch animation.
+  static const String cafeMark = 'assets/images/teas_n_trees_mark.png';
+  static const String bakeryMark = 'assets/images/cream_n_crust_mark.png';
+
   static bool isBakery(String? key) => key?.toLowerCase().trim() == bakeryKey;
 
   static String name(String? key) => isBakery(key) ? bakeryName : cafeName;
   static Color color(String? key) => isBakery(key) ? bakeryColor : cafeColor;
   static String logo(String? key) => isBakery(key) ? bakeryLogo : cafeLogo;
+  static String mark(String? key) => isBakery(key) ? bakeryMark : cafeMark;
 }
